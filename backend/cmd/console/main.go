@@ -1,0 +1,71 @@
+﻿package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/babyname/fate/v4"
+	"github.com/babyname/fate/v4/config"
+	_ "github.com/go-sql-driver/mysql"
+	"github.com/spf13/cobra"
+	_ "github.com/sqlite3ent/sqlite3"
+)
+
+const (
+	programName = `fate`
+
+	// helpContent ...
+	helpContent = "正在使用 fate 生成姓名列表，如遇到问题请访问项目地址：https://github.com/babyname/fate获取帮助!"
+)
+
+var (
+	flagConfigPath = ""
+)
+
+var (
+	cfg *config.Config
+)
+
+var rootCmd = &cobra.Command{
+	Use:     programName,
+	Short:   "生成姓名列表",
+	Version: fate.Version,
+	Run: func(cmd *cobra.Command, args []string) {
+		fmt.Println(helpContent)
+		err := cmd.Help()
+		if err != nil {
+			return
+		}
+	},
+	PersistentPreRun: func(cmd *cobra.Command, args []string) {
+		if flagConfigPath != "" {
+			fmt.Println("Loading config file from: ", flagConfigPath)
+		}
+		var err error
+		cfg, err = config.LoadConfig(flagConfigPath)
+		if err != nil {
+			fmt.Println("load config error:", err)
+			return
+		}
+		fmt.Printf("Config file: %+v\n", cfg)
+	},
+	DisableSuggestions: false,
+	CompletionOptions: cobra.CompletionOptions{
+		DisableDefaultCmd:   true,
+		DisableNoDescFlag:   true,
+		DisableDescriptions: true,
+		HiddenDefaultCmd:    true,
+	},
+	SuggestionsMinimumDistance: 1,
+}
+
+func main() {
+	rootCmd.PersistentFlags().StringVarP(&flagConfigPath, "config", "c", "", "set a config file path")
+
+	rootCmd.AddCommand(cmdInit(), cmdName())
+	e := rootCmd.Execute()
+	if e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+}

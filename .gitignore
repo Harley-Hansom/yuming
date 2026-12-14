@@ -1,0 +1,29 @@
+# 构建成品放 Releases，源码仓库不跟踪本地运行状态。
+/dist/
+/.build/
+*.exe
+*.log
+logs/
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+
+# 运行字库由 data/fate.db.gz 恢复；保留压缩种子。
+/backend/fate
+/backend/fate-server
+/backend/fate_test.db
+*-wal
+*-shm
+*.db
+*.zip
+*.tmp
+
+# 本地交付证据与机器路径不进入源码包。
+tests/acceptance/**/evidence/

@@ -1,0 +1,13 @@
+{
+  "description": "导入数据校验值；有意修改数据时应重新核对来源并更新。",
+  "sha256": {
+    "data/fate.db.gz": "54304694c4723b7044099776171a4509b7dac9b1e34fc235bddcdd48d7359d24",
+    "site/data/chuci.json": "84020b3945798c8d50add62699e57c120697b5f72421e57ea8d1fc66fd630630",
+    "site/data/cifu.json": "e104befbc5e18cc46ce3dcf0ae818aaa65f6a8a976dc3360f0b9a345acdddf41",
+    "site/data/gushi.json": "822cc4a439604b49e6870824b57ba9f9015283b8b79cfb16c75b0b4016832ca7",
+    "site/data/shijing.json": "4e1d7a133847242a790a0539f8657d1ef9c7ef319fbc7eab19b519a1b89cd46d",
+    "site/data/songci.json": "28e91d62d03c57fa723b47fe6112e8a080d5bd2970836b437981e4cf83abdf1d",
+    "site/data/tangshi.json": "01e553001163f39cf7fe718a32eb8238fddf78ee4146f23e916f2cc638f1cc2e",
+    "site/data/yuefu.json": "91f94e0c2e8f7e21e3b8f15a2934cc01159467ef9118d0449f066f124edc6866"
+  }
+}

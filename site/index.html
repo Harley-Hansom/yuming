@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <meta name="description" content="聚合古诗文与 FATE 八字取名，支持名字第一、第二字的土字旁限制，保留真实出处和完整分析。">
+  <title>予名 · 诗有来处，名有所期</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <svg class="icon-definitions" aria-hidden="true"><defs>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5c-3-2-7-2-10 0v15c3-2 7-2 10 0m0-15c3-2 7-2 10 0v15c-3-2-7-2-10 0zm0 0v15"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.6 5.5 6.1.8-4.5 4.4 1.1 6.2L12 17l-5.3 2.9 1.1-6.2L3.3 9.3l6.1-.8L12 3Z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5m10-4a8 8 0 0 0-13-3L4 8m16 8-2 3A8 8 0 0 1 5 16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 3C9 2 3 7 5 14c2 7 13 7 15-11ZM4 21 15 10"/></symbol>
+  </defs></svg>
+
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="予名首页"><span class="brand-seal">予</span><span><strong>予名</strong><small>YUMING · NAMING STUDIO</small></span></a>
+    <nav aria-label="主导航">
+      <button id="nav-workbench" class="nav-button active" type="button">起名工作台</button>
+      <button id="nav-favorites" class="nav-button" type="button">我的收藏 <span id="favorite-count" class="count-badge">0</span></button>
+    </nav>
+    <span class="header-note"><span class="status-dot"></span>双引擎，有据可寻</span>
+  </header>
+
+  <main id="workbench">
+    <section class="intro">
+      <div><p class="eyebrow">一字一意，一名一生</p><h1>诗有来处，<span>名有所期。</span></h1><p class="intro-copy">从千年诗文里寻灵感，也从八字五行里看寓意。<br class="desktop-break">让每一个名字，都承载一份认真而美好的期许。</p></div>
+      <div class="intro-illustration" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="illustration-seal">名</div><span class="illustration-caption">取字于经典 · 寄意于新生</span><span class="small-leaf">❧</span></div>
+    </section>
+
+    <div class="workspace">
+      <aside class="settings-panel">
+        <div class="panel-heading"><span class="section-number">01</span><h2>写下你的期许</h2></div>
+        <div class="mode-tabs" role="tablist" aria-label="取名方式">
+          <button type="button" role="tab" id="mode-poetry" aria-selected="true" aria-controls="naming-form" class="mode-tab active"><svg><use href="#i-book"/></svg>诗词取名</button>
+          <button type="button" role="tab" id="mode-bazi" aria-selected="false" aria-controls="naming-form" class="mode-tab"><svg><use href="#i-star"/></svg>八字取名</button>
+        </div>
+        <p id="mode-description" class="mode-description">从原诗句中取字，为名字保留真实出处。</p>
+        <form id="naming-form" novalidate>
+          <div class="field"><label for="surname">孩子的姓氏 <span class="required">*</span></label><input id="surname" name="surname" placeholder="例如：张、林、欧阳" maxlength="2" autocomplete="off" required><p class="field-note">支持单姓、复姓，名字统一取两字。</p></div>
+          <div id="poetry-fields" class="field"><label for="book">选用典籍</label><select id="book"><option value="shijing">诗经 · 风雅之始</option><option value="chuci">楚辞 · 瑰丽浪漫</option><option value="tangshi">唐诗 · 气象万千</option><option value="songci">宋词 · 婉约清丽</option><option value="yuefu">乐府诗集 · 古意悠长</option><option value="gushi">古诗三百首 · 质朴隽永</option><option value="cifu">著名辞赋 · 文采风流</option></select></div>
+          <div id="bazi-fields" hidden>
+            <div class="field"><label for="birth-time">出生日期与时刻 <span class="required">*</span></label><input id="birth-time" type="datetime-local" name="birth"><p class="field-note">按原 FATE 排盘规则，填写准确出生时刻。</p></div>
+            <div class="field"><label for="sex">性别</label><select id="sex"><option value="boy">男孩</option><option value="girl">女孩</option></select></div>
+          </div>
+          <fieldset class="radical-settings"><legend><svg><use href="#i-leaf"/></svg>土字旁要求</legend>
+            <label class="checkbox-row" for="require-earth"><input type="checkbox" id="require-earth" checked><span>至少一个字带土字旁</span></label>
+            <div class="position-fields"><div><label for="first-rule">名字第一字</label><select id="first-rule"><option value="any">不限</option><option value="required">必须带</option><option value="excluded">不能带</option></select></div><div><label for="second-rule">名字第二字</label><select id="second-rule"><option value="any">不限</option><option value="required">必须带</option><option value="excluded">不能带</option></select></div></div>
+            <p class="field-note">如“张培然”：培是第一字，然是第二字。<br>按字库“土”部首筛选，与五行属土分开；姓氏不计。</p>
+          </fieldset>
+          <div class="field avoid-field"><label for="avoid-chars">避用字 <span class="optional">选填</span></label><input id="avoid-chars" placeholder="例如：长辈名字中的字" maxlength="30" autocomplete="off"></div>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+          <button id="generate" class="primary-button" type="submit"><span>开始取名</span><svg><use href="#i-arrow"/></svg></button>
+          <p class="form-footnote">愿好名字，伴随长长的一生。</p>
+        </form>
+      </aside>
+
+      <section class="results-panel" aria-labelledby="results-title" aria-busy="false">
+        <div class="results-heading"><div><p class="eyebrow">每个名字，都有自己的故事</p><h2 id="results-title">等一个好名字</h2></div><button id="refresh-results" class="secondary-button" type="button" hidden><svg><use href="#i-refresh"/></svg><span>换一组</span></button></div>
+        <div id="active-filters" class="active-filters" aria-label="本次生成使用的条件"></div>
+        <p id="results-status" class="results-status" role="status" aria-live="polite">先写下姓氏，再为名字添上一点你的偏好。</p>
+        <div id="empty-state" class="empty-state"><div class="empty-mark">名</div><h3>好名字，值得慢慢遇见</h3><p>在左侧选择一种取名方式，<br>我们为你整理有出处、可比较的名字。</p><div class="empty-examples"><span>培 <small>培育 · 滋养</small></span><span>坤 <small>厚德 · 承载</small></span><span>城 <small>守护 · 坚定</small></span></div></div>
+        <div id="name-grid" class="name-grid"></div>
+        <div id="pagination" class="pagination" hidden><button id="previous-page" class="secondary-button" type="button">上一页</button><span id="page-label"></span><button id="next-page" class="secondary-button" type="button">下一页</button></div>
+        <div class="gentle-note"><svg><use href="#i-leaf"/></svg><p>一个好名字，既要看寓意，也要多读几遍。留意谐音、字义与日常书写，找到你们真正喜欢的那一个。</p></div>
+      </section>
+    </div>
+  </main>
+
+  <main id="favorites-view" hidden><section class="favorites-intro"><p class="eyebrow">把心动，慢慢收藏</p><h1>留给未来的名字</h1><p>收藏保存在当前浏览器，可导出备份，带回家一起商量。</p><div class="favorite-actions"><button id="export-favorites" class="secondary-button" type="button">导出收藏</button><button id="import-favorites" class="secondary-button" type="button">导入收藏</button><input id="import-file" type="file" accept="application/json" hidden></div></section><p id="favorites-status" class="results-status" role="status"></p><div id="favorites-grid" class="name-grid"></div></main>
+
+  <footer class="site-footer"><div class="footer-brand"><span class="mini-seal">予</span><span>名字很短，期许很长。</span></div><div class="source-attribution">算法与数据来源 <a href="https://github.com/holynova/gushi_namer" target="_blank" rel="noopener noreferrer">holynova/gushi_namer ↗</a><span>·</span><a href="https://github.com/babyname/fate" target="_blank" rel="noopener noreferrer">babyname/fate ↗</a><button id="about-sources" type="button">关于本站</button></div></footer>
+
+  <dialog id="detail-dialog" aria-labelledby="detail-title"><div class="dialog-top"><p id="detail-kicker" class="eyebrow">名字的故事</p><button id="close-dialog" class="icon-button" type="button" aria-label="关闭详情"><svg><use href="#i-close"/></svg></button></div><h2 id="detail-title"></h2><div id="detail-content"></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
