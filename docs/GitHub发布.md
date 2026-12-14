@@ -39,10 +39,10 @@ git push -u origin main
 ## 创建一个 Release
 
 1. 按构建说明生成两个 ZIP 并完成对应平台验收。
-2. 在 GitHub 仓库进入 Releases，创建新版本，例如标签 `v0.1.0`，目标分支 main。
-3. 标题可填 `予名 v0.1.0`。
-4. 上传 `dist/yuming-0.1.0-windows-amd64.zip`、`dist/yuming-0.1.0-linux-amd64.zip` 和 `dist/SHA256SUMS`。
-5. 版本说明可写：聚合诗词和 FATE 八字取名；支持名字两字的土部首位置规则；Windows 解压双击 CMD，Linux/宝塔按包内说明部署。验证范围应如实填写。
+2. 在 GitHub 仓库进入 Releases，创建新版本，例如标签 `v0.2.0`，目标分支 main。
+3. 标题可填 `予名 v0.2.0`。
+4. 上传 `dist/yuming-0.2.0-windows-amd64.zip`、`dist/yuming-0.2.0-linux-amd64.zip` 和 `dist/SHA256SUMS`。
+5. 版本说明可写：支持自选部首、名字位置和必含字，两个条件独立可选、可组合或完全不限；兼容旧土字旁请求；Windows 双击 CMD，Linux/宝塔按包内说明部署。验证范围应如实填写。
 6. 发布后把 Releases 页面链接补到 README 的获取位置。
 
 版本号来自根目录 VERSION，与 FATE 自身的 backend/VERSION、DB_VERSION 分开管理，不要为发布予名而随意改动上游字库版本。

@@ -1,4 +1,4 @@
-import { earthCharacters, generatePoetryNames, validateEarthRules } from './engine.mjs';
+import { setRadicalCatalog, radicalOptions, normalizeRadical, characterRadical, normalizeCharacters, generatePoetryNames, validateNameRules } from './engine.mjs';
 
 const $ = id => document.getElementById(id);
 const BOOKS = { shijing: '诗经', chuci: '楚辞', tangshi: '唐诗', songci: '宋词', yuefu: '乐府诗集', gushi: '古诗三百首', cifu: '著名辞赋' };
@@ -6,7 +6,7 @@ const BOOKS = { shijing: '诗经', chuci: '楚辞', tangshi: '唐诗', songci: '
 const STORAGE_KEY = 'yuming:favorites:v1';
 /** 与结果卡片版式对应的每页数量。 */
 const PAGE_SIZE = 6;
-const state = { mode: 'poetry', names: [], total: 0, page: 1, taskId: null, last: null, busy: false, favorites: [] };
+const state = { mode: 'poetry', names: [], total: 0, page: 1, taskId: null, last: null, busy: false, catalogReady: false, favorites: [] };
 const books = new Map();
 let toastTimer;
 
@@ -34,12 +34,49 @@ function toast(message) {
 }
 
 function rulesFromForm() {
-  return { at_least_one: $('require-earth').checked, first: $('first-rule').value, second: $('second-rule').value };
+  if (!$('radical').value) return { radical: '', at_least_one: false, first: 'any', second: 'any' };
+  return { radical: normalizeRadical($('radical').value), at_least_one: $('require-radical').checked, first: $('first-rule').value, second: $('second-rule').value };
 }
 
 function formSnapshot() {
   return { mode: state.mode, surname: $('surname').value.trim(), book: $('book').value, birth: $('birth-time').value,
-    sex: $('sex').value, avoid: $('avoid-chars').value.replace(/[,，、\s]/gu, ''), rules: rulesFromForm() };
+    sex: $('sex').value, avoid: normalizeCharacters($('avoid-chars').value), required: normalizeCharacters($('require-chars').value), rules: rulesFromForm() };
+}
+
+/** 不限部首时关闭位置要求；独立的必含字和避用字输入保持可用。 */
+function updateRadicalControls() {
+  const disabled = state.busy || !state.catalogReady || !$('radical').value;
+  for (const id of ['require-radical', 'first-rule', 'second-rule']) $(id).disabled = disabled;
+  $('radical').disabled = state.busy || !state.catalogReady;
+  $('generate').disabled = state.busy || !state.catalogReady;
+}
+
+/** 两种取名模式使用服务端同一份部首目录；失败时可直接重新加载。 */
+async function loadRadicals() {
+  state.catalogReady = false;
+  $('retry-radicals').hidden = true;
+  updateRadicalControls();
+  try {
+    setRadicalCatalog(await api('radicals'));
+    const none = element('option', '', '不限部首'); none.value = '';
+    const common = element('optgroup'); common.label = '常用部首';
+    const others = element('optgroup'); others.label = '其他部首';
+    const order = ['土', '木', '水', '火', '金', '艸', '玉', '宀', '人', '心', '手', '口', '日', '月', '山', '雨', '竹', '禾', '糸', '言'];
+    const groups = new Map(radicalOptions().map(group => [group.radical, group]));
+    for (const target of [...order, ...[...groups.keys()].filter(key => !order.includes(key))]) {
+      const group = groups.get(target); if (!group) continue;
+      const option = element('option', '', group.label); option.value = target;
+      (order.includes(target) ? common : others).append(option);
+    }
+    $('radical').replaceChildren(none, common, others);
+    $('radical').value = '土';
+    state.catalogReady = true;
+    showFormError();
+    renderFavorites();
+  } catch {
+    showFormError('部首资料加载失败，请确认网站服务正常后点击重新加载。');
+    $('retry-radicals').hidden = false;
+  } finally { updateRadicalControls(); }
 }
 
 function showFormError(message = '') {
@@ -65,7 +102,7 @@ function clearResults() {
   $('results-title').textContent = '等一个好名字';
   $('results-status').textContent = '偏好已更新，点击“开始取名”生成符合当前条件的名字。';
   showEmpty('好名字，值得慢慢遇见', '选好取名方式和偏旁要求，再为孩子找一个喜欢的名字。');
-  showFormError(validateEarthRules(rulesFromForm()));
+  showFormError(validateNameRules(rulesFromForm(), $('require-chars').value, $('avoid-chars').value));
 }
 
 function switchMode(mode) {
@@ -89,6 +126,7 @@ function setBusy(busy) {
   document.querySelector('.results-panel').setAttribute('aria-busy', String(busy));
   $('empty-state').classList.toggle('loading', busy);
   $('generate').querySelector('span').textContent = busy ? '正在认真挑选…' : '开始取名';
+  updateRadicalControls();
 }
 
 async function loadBook(book) {
@@ -106,7 +144,7 @@ async function loadBook(book) {
 async function api(path, options = {}) {
   const response = await fetch('./api/v1/' + path, { ...options, headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(120000) });
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw Error('八字引擎尚未连接，请按部署说明启动 FATE 后端。');
+    throw Error('取名服务尚未连接，请检查网站服务后重试。');
   }
   const body = await response.json();
   if (!response.ok) throw Error(body.error || '八字生成失败，请检查输入后重试。');
@@ -115,12 +153,14 @@ async function api(path, options = {}) {
 
 function renderFilterTags(snapshot) {
   const labels = [snapshot.mode === 'poetry' ? BOOKS[snapshot.book] : 'FATE 完整算法'];
-  if (snapshot.rules.at_least_one) labels.push('至少一个土字旁');
+  const radical = snapshot.rules.radical + '部';
+  if (snapshot.rules.at_least_one) labels.push('至少一个' + radical + '字');
   const positions = [['first', '第一字'], ['second', '第二字']];
   for (const [key, label] of positions) {
-    if (snapshot.rules[key] === 'required') labels.push(label + '带土字旁');
-    if (snapshot.rules[key] === 'excluded') labels.push(label + '不带土字旁');
+    if (snapshot.rules[key] === 'required') labels.push(label + '带' + radical);
+    if (snapshot.rules[key] === 'excluded') labels.push(label + '不带' + radical);
   }
+  if (snapshot.required) labels.push('必含：' + snapshot.required);
   if (snapshot.avoid) labels.push('已避开指定用字');
   $('active-filters').replaceChildren(...labels.map(text => element('span', 'filter-tag', text)));
 }
@@ -128,7 +168,9 @@ function renderFilterTags(snapshot) {
 function isValidFavorite(item) {
   return item && ['poetry', 'bazi'].includes(item.kind) && typeof item.surname === 'string' &&
     [...item.surname].length > 0 && [...item.surname].length <= 2 && typeof item.name === 'string' &&
-    [...item.name].length === 2 && item.payload && typeof item.payload === 'object';
+    [...item.name].length === 2 && item.payload && typeof item.payload === 'object' &&
+    (item.highlightRadical === undefined || typeof item.highlightRadical === 'string') &&
+    (item.required === undefined || typeof item.required === 'string' && [...item.required].length <= 2);
 }
 
 function itemKey(item) { return [item.kind, item.surname, item.name].join('|'); }
@@ -165,10 +207,12 @@ function renderCards(container, items) {
     card.append(favorite);
     const heading = element('h3', 'card-name');
     heading.append(element('span', 'card-surname', item.surname));
-    for (const char of item.name) heading.append(element('span', earthCharacters.has(char) ? 'name-earth' : '', char));
+    const target = item.highlightRadical === undefined ? '土' : item.highlightRadical;
+    for (const char of item.name) heading.append(element('span', target && characterRadical(char) === target ? 'name-earth' : '', char));
     card.append(heading);
     const tags = element('div', 'card-tags');
-    for (const char of [...new Set([...item.name].filter(c => earthCharacters.has(c)))]) tags.append(element('span', 'card-tag', char + ' · 土字旁'));
+    for (const char of [...new Set([...item.name].filter(char => target && characterRadical(char) === target))]) tags.append(element('span', 'card-tag', char + ' · ' + target + '部'));
+    for (const char of item.required || '') tags.append(element('span', 'card-tag', char + ' · 指定字'));
     if (item.kind === 'bazi') {
       for (const c of [item.payload.char1, item.payload.char2]) tags.append(element('span', 'card-tag', c.wu_xing || '五行待定'));
     }
@@ -213,15 +257,15 @@ async function loadCandidatePage(page) {
   const response = await api('names?' + new URLSearchParams({ task_id: state.taskId, page: String(page), size: String(PAGE_SIZE) }));
   state.page = page;
   state.total = response.total;
-  state.names = response.names.map(payload => ({ kind: 'bazi', surname: payload.surname, name: payload.char1.char + payload.char2.char, payload }));
+  state.names = response.names.map(payload => ({ kind: 'bazi', surname: payload.surname, name: payload.char1.char + payload.char2.char, highlightRadical: state.last.rules.radical, required: state.last.required, payload }));
   renderResults();
 }
 
 async function generate(event) {
   event?.preventDefault();
-  if (state.busy) return;
+  if (state.busy || !state.catalogReady) return;
   const snapshot = formSnapshot();
-  let error = validateEarthRules(snapshot.rules);
+  let error = validateNameRules(snapshot.rules, snapshot.required, snapshot.avoid);
   if (!/^[\p{Script=Han}]{1,2}$/u.test(snapshot.surname)) error = '请填写一个或两个汉字的姓氏。';
   if (snapshot.mode === 'bazi' && !snapshot.birth) error = '八字取名需要填写出生日期和时刻。';
   if (error) { showFormError(error); return; }
@@ -238,15 +282,15 @@ async function generate(event) {
     if (snapshot.mode === 'poetry') {
       const passages = await loadBook(snapshot.book);
       await new Promise(resolve => setTimeout(resolve, 40));
-      const names = generatePoetryNames(passages, snapshot.rules, PAGE_SIZE, snapshot.avoid);
-      state.names = names.map(payload => ({ kind: 'poetry', surname: snapshot.surname, name: payload.name, payload }));
+      const names = generatePoetryNames(passages, snapshot.rules, PAGE_SIZE, snapshot.avoid, snapshot.required);
+      state.names = names.map(payload => ({ kind: 'poetry', surname: snapshot.surname, name: payload.name, highlightRadical: snapshot.rules.radical, required: snapshot.required, payload }));
       state.total = names.length;
       state.taskId = null;
       renderResults();
     } else {
       const response = await api('generate', { method: 'POST', body: JSON.stringify({ surname: snapshot.surname,
         born: snapshot.birth.replace('T', ' ').replaceAll('-', '/'), sex: snapshot.sex, poetry_mode: 0,
-        avoid_chars: [...snapshot.avoid].join(','), earth_radical: snapshot.rules }) });
+        avoid_chars: [...snapshot.avoid].join(','), require_chars: [...snapshot.required].join(','), radical_rules: snapshot.rules }) });
       state.taskId = response.task_id;
       await loadCandidatePage(1);
     }
@@ -295,7 +339,7 @@ function showDetails(item) {
     if (data.zhou_yi) detailSection('周易卦象', ['本卦：' + data.zhou_yi.ben_gua_name, data.zhou_yi.ben_gua_desc, '变卦：' + data.zhou_yi.bian_gua_name, data.zhou_yi.dong_yao_desc].filter(Boolean).join('\n'));
     if (data.interpret) detailSection('引擎综合解析', data.interpret);
   }
-  detailSection('慢慢挑，认真选', '土字旁按字库部首识别，不等同于五行属土。名字还需要结合谐音、寓意和家人的真实偏好来选择。', 'dialog-note');
+  detailSection('慢慢挑，认真选', '部首按字库主部首识别，不等同于五行或字中任意部件。名字还需要结合谐音、寓意和家人的真实偏好来选择。', 'dialog-note');
   $('detail-dialog').showModal();
 }
 
@@ -323,7 +367,17 @@ document.querySelector('.mode-tabs').addEventListener('keydown', event => {
     $('mode-' + state.mode).focus();
   }
 });
-for (const field of ['surname', 'book', 'birth-time', 'sex', 'avoid-chars', 'require-earth', 'first-rule', 'second-rule']) $(field).addEventListener('change', clearResults);
+for (const field of ['surname', 'book', 'birth-time', 'sex', 'avoid-chars', 'require-chars', 'require-radical', 'first-rule', 'second-rule']) $(field).addEventListener('change', clearResults);
+$('radical').addEventListener('change', () => {
+  if (!$('radical').value) {
+    $('require-radical').checked = false;
+    $('first-rule').value = 'any'; $('second-rule').value = 'any';
+  } else if ($('first-rule').value === 'any' && $('second-rule').value === 'any') {
+    $('require-radical').checked = true;
+  }
+  updateRadicalControls(); clearResults();
+});
+$('retry-radicals').addEventListener('click', loadRadicals);
 $('nav-workbench').addEventListener('click', () => showView(false));
 $('nav-favorites').addEventListener('click', () => showView(true));
 $('close-dialog').addEventListener('click', () => $('detail-dialog').close());
@@ -360,7 +414,7 @@ $('about-sources').addEventListener('click', () => {
   $('detail-kicker').textContent = '取字于经典，寄意于新生';
   $('detail-content').replaceChildren();
   detailSection('两个引擎，一个工作台', '诗词取名基于 holynova/gushi_namer 的诗句取字思路与典籍数据，扩展了确定性的偏旁位置筛选。八字取名直接使用 babyname/fate 的 Go 引擎，保留八字、五格、音韵和原始评分算法。');
-  detailSection('关于土字旁', '按 FATE 字库部首为“土”识别，例如培、坤、城，也包含基、堂等土部字。宇、安等五行属土但部首不同的字不算土字旁。第一字和第二字均指名字，不含姓氏。');
+  detailSection('部首与指定字', '按 FATE 字库主部首筛选，支持土、木、水、金、艹等选项及常见写法归组。部首、必含字可以任选其一、同时使用或都不限制。第一字和第二字均指名字，不含姓氏；必含字最多两个，每个都必须出现。');
   detailSection('数据在哪里计算', '诗词取名在浏览器运行；八字取名由本站 FATE 后端计算。收藏保存在当前浏览器，可导出 JSON 备份。');
   $('detail-dialog').showModal();
 });
@@ -369,3 +423,4 @@ try {
   state.favorites = Array.isArray(saved) ? saved.filter(isValidFavorite).slice(0, 1000) : [];
 } catch { state.favorites = []; }
 renderFavorites();
+loadRadicals();

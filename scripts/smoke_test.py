@@ -1,4 +1,4 @@
-"""启动当前主机可运行的发布包，验收页面、典籍和全部七个 API。"""
+"""启动当前主机可运行的发布包，验收页面、典籍和全部八个 API。"""
 import argparse
 import json
 import os
@@ -63,6 +63,9 @@ def main():
             for book in ['shijing', 'chuci', 'tangshi', 'songci', 'yuefu', 'gushi', 'cifu']:
                 assert isinstance(get_json('data/' + book + '.json'), list), book
             assert b'YUMING' in request('route-for-spa-fallback')[1]
+            catalog = get_json('api/v1/radicals')
+            mapping = {char: group['radical'] for group in catalog['radicals'] for char in group['characters']}
+            assert mapping['林'] == '木' and mapping['安'] == '宀'
             print('PASS homepage, static assets, JavaScript MIME, seven poetry datasets and SPA fallback', flush=True)
             generated = get_json('api/v1/generate', {
                 'surname': '张', 'born': '2024/06/15 10:30', 'sex': 'boy',
@@ -85,7 +88,31 @@ def main():
             assert detail['name_result']['full_name'] == first['full_name']
             assert isinstance(get_json('api/v1/explore?' + task + '&count=6')['names'], list)
             assert get_json('api/v1/characters?' + urllib.parse.urlencode({'char': '培'}))['characters']
-            print('PASS all seven API routes, full analysis and actual character position rules', flush=True)
+            print('PASS all eight API routes, full analysis and legacy earth rules', flush=True)
+            # 覆盖独立、组合、无限制，以及三点水与草字头等真实字库规则。
+            cases = [
+                ('wood-and-required', {'radical': '木', 'at_least_one': True, 'first': 'required', 'second': 'excluded'}, '安'),
+                ('water-alias', {'radical': '氵', 'at_least_one': True, 'first': 'excluded', 'second': 'required'}, ''),
+                ('grass-only', {'radical': '艹', 'at_least_one': True}, ''),
+                ('required-only', {'radical': ''}, '安'),
+                ('unrestricted', {'radical': ''}, ''),
+            ]
+            for label, rules, required in cases:
+                result = get_json('api/v1/generate', {'surname': '张', 'born': '2024/06/15 10:30',
+                    'sex': 'boy', 'require_chars': required, 'radical_rules': rules})
+                assert result['total'] > 0, (label, result)
+                query = urllib.parse.urlencode({'task_id': result['task_id'], 'page': 1, 'size': 30})
+                candidates = get_json('api/v1/names?' + query)['names']
+                target = catalog['aliases'].get(rules.get('radical'), rules.get('radical'))
+                for candidate in candidates:
+                    chars = [candidate['char1']['char'], candidate['char2']['char']]
+                    assert all(char in chars for char in required), (label, chars)
+                    radicals = [mapping[char] for char in chars]
+                    if rules.get('at_least_one'): assert target in radicals, (label, candidate)
+                    for index, key in enumerate(['first', 'second']):
+                        if rules.get(key) == 'required': assert radicals[index] == target
+                        if rules.get(key) == 'excluded': assert radicals[index] != target
+                print('PASS rule combination ' + label + ': ' + str(len(candidates)) + ' names checked', flush=True)
         except Exception:
             log.seek(0)
             print(log.read().decode('utf-8', errors='replace'), flush=True)

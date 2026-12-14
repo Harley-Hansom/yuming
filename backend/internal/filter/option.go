@@ -66,7 +66,7 @@ type FilterOption struct {
 	PreferredRadicals []string
 	AvoidRadicals     []string
 
-	// EarthRadical 是名字级的位置限制，不影响姓氏，也不会在兜底时放宽。
+	// EarthRadical 保留旧字段名，内容已支持可选部首；位置规则不会在兜底时放宽。
 	EarthRadical EarthRadicalRules
 
 	AvoidPinyin []string

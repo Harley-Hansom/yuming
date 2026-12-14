@@ -53,18 +53,33 @@ def run(args, cwd=ROOT, env=None):
     subprocess.run([str(arg) for arg in args], cwd=cwd, env=env, check=True)
 
 
+def database_snapshot(path):
+    """通过 SQLite 备份 API 生成一致快照，兼容运行测试留下的 WAL 状态。"""
+    with tempfile.TemporaryDirectory(prefix='snapshot-', dir=path.parent) as folder:
+        snapshot = Path(folder) / 'fate'
+        with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as source:
+            with closing(sqlite3.connect(snapshot)) as target:
+                source.backup(target)
+                target.execute('PRAGMA journal_mode=DELETE')
+                assert target.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+        return snapshot.read_bytes()
+
+
 def archive_package(directory, archive):
+    """压缩干净运行文件和一致的字库快照，不收集运行日志及 SQLite 临时文件。"""
     temporary = archive.with_suffix('.zip.tmp')
+    database = database_snapshot(directory / 'server' / 'fate')
     try:
         with zipfile.ZipFile(temporary, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as output:
             for path in sorted(directory.rglob('*')):
-                if path.is_file():
+                relative = path.relative_to(directory)
+                if path.is_file() and 'logs' not in relative.parts and not path.name.endswith(('-wal', '-shm', '.log')):
                     info = zipfile.ZipInfo.from_file(path, directory.name + '/' + path.relative_to(directory).as_posix())
                     if path.name in ('fate-server', 'start.sh'):
                         info.create_system = 3
                         info.external_attr = 0o100755 << 16
                     info.compress_type = zipfile.ZIP_DEFLATED
-                    output.writestr(info, path.read_bytes())
+                    output.writestr(info, database if relative.as_posix() == 'server/fate' else path.read_bytes())
         with zipfile.ZipFile(temporary) as check:
             assert check.testzip() is None
         os.replace(temporary, archive)

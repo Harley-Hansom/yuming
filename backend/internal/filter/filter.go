@@ -80,9 +80,19 @@ func (f *filter) FilterType() CharacterFilterType {
 	return f.characterFilterType
 }
 
-// CheckNameRadicals 只检查名字两字，始终保留用户指定的偏旁和位置要求。
+// CheckNameRadicals 在组合阶段检查名字两字的部首及必含字，姓氏不参与。
+// 1. 每个必含字都要出现，不能只在逐字过滤中把它当成偏好。
+// 2. 部首和必含字均为硬性条件，strictness 回退也不能放宽。
 func (f *filter) CheckNameRadicals(first, second *ent.Character) bool {
-	return first != nil && second != nil && f.earthRadical.Matches(first.Radical, second.Radical)
+	if first == nil || second == nil {
+		return false
+	}
+	for _, char := range f.requireCharacters {
+		if char != "" && char != first.Char && char != second.Char {
+			return false
+		}
+	}
+	return f.earthRadical.Matches(first.Radical, second.Radical)
 }
 
 func (f *filter) PoetryMode() int {
@@ -256,6 +266,7 @@ func NewFilter(fo FilterOption) Filter {
 	f.genderFilter = fo.GenderFilter
 	f.requireCharacters = fo.RequireCharacters
 	f.earthRadical = fo.EarthRadical
+	f.earthRadical.Radical = f.earthRadical.target()
 	f.avoidPinyin = fo.AvoidPinyin
 	f.poetryMode = fo.PoetryMode
 	f.xiYongMethod = fo.XiYongMethod

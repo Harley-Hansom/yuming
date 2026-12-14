@@ -42,6 +42,7 @@ func main() {
 	fmt.Println("  GET  /api/v1/explore      - explore more names")
 	fmt.Println("  GET  /api/v1/name_detail  - name detail")
 	fmt.Println("  GET  /api/v1/characters   - character lookup")
+	fmt.Println("  GET  /api/v1/radicals     - radical catalog and character mappings")
 	fmt.Println("  GET  /                    - web UI (embedded)")
 
 	if err := http.ListenAndServe(*addr, handler); err != nil {

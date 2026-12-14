@@ -69,7 +69,10 @@ type SessionState = session.SessionState
 type Filter = filterpkg.Filter
 type FilterOption = filterpkg.FilterOption
 
-// EarthRadicalRules specifies hard, position-specific 土 radical constraints.
+// RadicalRules specifies hard constraints for the selected radical and name positions.
+type RadicalRules = filterpkg.RadicalRules
+
+// EarthRadicalRules preserves the existing Go API; omitted radical defaults to 土.
 type EarthRadicalRules = filterpkg.EarthRadicalRules
 type CharacterFilterType = filterpkg.CharacterFilterType
 type StrokeMode = filterpkg.StrokeMode

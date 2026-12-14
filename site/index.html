@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f5ef">
-  <meta name="description" content="聚合古诗文与 FATE 八字取名，支持名字第一、第二字的土字旁限制，保留真实出处和完整分析。">
+  <meta name="description" content="聚合古诗文与 FATE 八字取名，支持自选部首、名字位置和必含字要求，保留真实出处和完整分析。">
   <title>予名 · 诗有来处，名有所期</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
@@ -51,14 +51,16 @@
             <div class="field"><label for="birth-time">出生日期与时刻 <span class="required">*</span></label><input id="birth-time" type="datetime-local" name="birth"><p class="field-note">按原 FATE 排盘规则，填写准确出生时刻。</p></div>
             <div class="field"><label for="sex">性别</label><select id="sex"><option value="boy">男孩</option><option value="girl">女孩</option></select></div>
           </div>
-          <fieldset class="radical-settings"><legend><svg><use href="#i-leaf"/></svg>土字旁要求</legend>
-            <label class="checkbox-row" for="require-earth"><input type="checkbox" id="require-earth" checked><span>至少一个字带土字旁</span></label>
+          <fieldset class="radical-settings"><legend><svg><use href="#i-leaf"/></svg>部首要求 <span class="optional">选填</span></legend>
+            <div class="field"><label for="radical">选择部首</label><select id="radical" disabled><option value="土">正在加载部首选项…</option></select><button id="retry-radicals" class="secondary-button" type="button" hidden>重新加载部首</button></div>
+            <label class="checkbox-row" for="require-radical"><input type="checkbox" id="require-radical" checked><span>至少一个字包含所选部首</span></label>
             <div class="position-fields"><div><label for="first-rule">名字第一字</label><select id="first-rule"><option value="any">不限</option><option value="required">必须带</option><option value="excluded">不能带</option></select></div><div><label for="second-rule">名字第二字</label><select id="second-rule"><option value="any">不限</option><option value="required">必须带</option><option value="excluded">不能带</option></select></div></div>
-            <p class="field-note">如“张培然”：培是第一字，然是第二字。<br>按字库“土”部首筛选，与五行属土分开；姓氏不计。</p>
+            <p class="field-note">第一、第二字不包括姓氏。按字库主部首筛选，与五行分开；选择“不限部首”可关闭这项要求。</p>
           </fieldset>
+          <div class="field"><label for="require-chars">名字必须包含 <span class="optional">选填</span></label><input id="require-chars" placeholder="例如：安，或安、林" maxlength="12" autocomplete="off"><p class="field-note">最多两个汉字，每个都须出现在名字中，位置不限、姓氏不计。可与部首要求同时使用，也可两项都不限制。</p></div>
           <div class="field avoid-field"><label for="avoid-chars">避用字 <span class="optional">选填</span></label><input id="avoid-chars" placeholder="例如：长辈名字中的字" maxlength="30" autocomplete="off"></div>
           <p id="form-error" class="form-error" role="alert" hidden></p>
-          <button id="generate" class="primary-button" type="submit"><span>开始取名</span><svg><use href="#i-arrow"/></svg></button>
+          <button id="generate" class="primary-button" type="submit" disabled><span>开始取名</span><svg><use href="#i-arrow"/></svg></button>
           <p class="form-footnote">愿好名字，伴随长长的一生。</p>
         </form>
       </aside>

@@ -12,6 +12,7 @@ import (
 
 	"github.com/babyname/fate/v4"
 	"github.com/babyname/fate/v4/ent"
+	filterpkg "github.com/babyname/fate/v4/internal/filter"
 	"github.com/babyname/fate/v4/internal/repository"
 )
 
@@ -57,7 +58,9 @@ type generateRequest struct {
 	AvoidChars   string `json:"avoid_chars"`
 	RequireChars string `json:"require_chars"`
 	FilterType   int    `json:"filter_type"`
-	// EarthRadical 为可选的名字土部首规则，缺省保持原有接口行为。
+	// RadicalRules 为通用部首选择和位置要求；与旧字段只能提交一个。
+	RadicalRules *fate.RadicalRules `json:"radical_rules,omitempty"`
+	// EarthRadical 保留旧请求兼容，未传 radical 时仍使用土。
 	EarthRadical *fate.EarthRadicalRules `json:"earth_radical,omitempty"`
 }
 
@@ -97,6 +100,7 @@ func (h *Handler) registerRoutes() {
 	h.mux.HandleFunc("GET /api/v1/names", h.handleNames)
 	h.mux.HandleFunc("GET /api/v1/name_detail", h.handleNameDetail)
 	h.mux.HandleFunc("GET /api/v1/characters", h.handleCharacters)
+	h.mux.HandleFunc("GET /api/v1/radicals", h.handleRadicals)
 	h.mux.HandleFunc("GET /", h.handleStatic)
 }
 
@@ -128,9 +132,9 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 }
 
 // handleGenerate 同步生成可比较的候选名册。
-// 1. 土字旁限制只针对名字两字，先拒绝未知选项与相互矛盾的条件。
-// 2. 偏旁限制在评分前执行，吉凶规则兜底时也不允许放宽。
-// 3. 未传 earth_radical 的旧请求保持原有语义与成功响应结构。
+// 1. 部首与必含字仅针对名字两字，提前拒绝未知部首、位置及用字冲突。
+// 2. 两项可以独立或组合使用，均在评分前执行，兜底不允许放宽。
+// 3. 兼容旧 earth_radical 请求；与新 radical_rules 同时传入时拒绝歧义。
 func (h *Handler) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	var req generateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -141,14 +145,31 @@ func (h *Handler) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "surname is required")
 		return
 	}
-	var earthRadical fate.EarthRadicalRules
+	if req.EarthRadical != nil && req.RadicalRules != nil {
+		writeError(w, 400, "radical_rules 与 earth_radical 只能选择一种")
+		return
+	}
+	var earthRadical fate.RadicalRules
 	if req.EarthRadical != nil {
 		earthRadical = *req.EarthRadical
-		// 提前拒绝矛盾条件，避免无结果的数据库查询和全量评分。
-		if err := earthRadical.Validate(); err != nil {
-			writeError(w, 400, err.Error())
-			return
-		}
+	}
+	if req.RadicalRules != nil {
+		earthRadical = *req.RadicalRules
+	}
+	avoidChars, err := filterpkg.ParseNameCharacters(req.AvoidChars, 0)
+	if err != nil {
+		writeError(w, 400, err.Error())
+		return
+	}
+	requireChars, err := filterpkg.ParseNameCharacters(req.RequireChars, 2)
+	if err != nil {
+		writeError(w, 400, err.Error())
+		return
+	}
+	// 提前拒绝无解的硬性要求，避免无意义的全量评分。
+	if err := earthRadical.ValidateCharacters(requireChars, avoidChars); err != nil {
+		writeError(w, 400, err.Error())
+		return
 	}
 
 	born, err := time.Parse("2006/01/02 15:04", req.Born)
@@ -160,16 +181,6 @@ func (h *Handler) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	sex := fate.SexBoy
 	if req.Sex == "girl" {
 		sex = fate.SexGirl
-	}
-
-	// Parse optional comma-separated char lists.
-	avoidChars := strings.Split(req.AvoidChars, ",")
-	requireChars := strings.Split(req.RequireChars, ",")
-	if len(avoidChars) == 1 && avoidChars[0] == "" {
-		avoidChars = nil
-	}
-	if len(requireChars) == 1 && requireChars[0] == "" {
-		requireChars = nil
 	}
 
 	// Generate synchronously.
